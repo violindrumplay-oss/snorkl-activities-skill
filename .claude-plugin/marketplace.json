@@ -1,0 +1,13 @@
+{
+  "name": "snorkl-activities-skill",
+  "owner": {
+    "name": "violindrumplay-oss"
+  },
+  "plugins": [
+    {
+      "name": "snorkl-activities",
+      "source": "./",
+      "description": "스노클(Snorkl) 화이트보드 활동·세트를 Claude가 만들고(문항 그림, AI 피드백 기준·채점 규칙), 배정·폴더 정리·학생 계정 시험·응답 분석까지 돕는 스킬"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "snorkl-activities",
+  "description": "스노클(Snorkl) 화이트보드 활동·세트를 Claude가 만들고(문항 그림, AI 피드백 기준·채점 규칙), 배정·폴더 정리·학생 계정 시험·응답 분석까지 돕는 스킬",
+  "version": "2026.11.30",
+  "author": {
+    "name": "violindrumplay-oss"
+  },
+  "repository": "https://github.com/violindrumplay-oss/snorkl-activities-skill"
+}
