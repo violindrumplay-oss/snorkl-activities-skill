@@ -1,6 +1,6 @@
 ---
 name: snorkl-activities
-description: "스노클(Snorkl, teacher.snorkl.app)을 쓰는 교사를 돕는 스킬. 화이트보드 활동과 액티비티 세트를 만들고(문항을 이미지로 그려 붙이기, AI 피드백 \"질문 기반 생성\"과 채점 규칙·루브릭 쓰기, 피드백·점수 표시·언어·시도 횟수·코치 설정), 학급에 배정하고, 내 자료실을 폴더(옛 컬렉션)로 정리해 동료와 함께 쓰고, 학생 계정으로 시험하고, 응답·점수를 받아 분석한다. 사용자가 스노클·Snorkl·snorkl.app·화이트보드 과제·AI 피드백 채점·루브릭·스노클 폴더·스노클 MCP(get_activity_responses 등)·공동 작업(동료 피드백) 댓글을 말하거나, 문항을 스노클 활동으로 바꿔 달라고 하거나, 스노클 응답을 분석해 달라고 하면 사용한다. Use for any Snorkl task: building whiteboard activities and sets, writing AI feedback rubrics, assigning, testing as a student, and pulling responses or peer comments."
+description: "스노클(Snorkl, teacher.snorkl.app)을 쓰는 교사를 돕는 스킬. 화이트보드 활동과 액티비티 세트를 만들고(문항을 이미지로 그려 붙이기, AI 피드백 \"질문 기반 생성\"과 채점 규칙·루브릭 쓰기, 피드백·점수 표시·언어·시도 횟수·코치 설정), 학급에 배정하고, 내 자료실을 폴더(옛 컬렉션)로 정리해 동료와 함께 쓰고, 학생 계정으로 시험하고, 응답·점수·친구 댓글을 받아 분석한다. 사용자가 스노클·Snorkl·snorkl.app·화이트보드 과제·AI 피드백 채점·루브릭·스노클 폴더·스노클 MCP(get_activity_responses 등)·공동 작업(동료 피드백) 댓글을 말하거나, 문항을 스노클 활동으로 바꿔 달라고 하거나, 스노클 응답을 분석해 달라고 하면 사용한다. Use for any Snorkl task: building whiteboard activities and sets, writing AI feedback rubrics, assigning, testing as a student, and pulling responses or peer comments."
 ---
 
 # 스노클(Snorkl) 도우미
@@ -14,6 +14,7 @@ description: "스노클(Snorkl, teacher.snorkl.app)을 쓰는 교사를 돕는 �
 | 활동·세트 만들기와 고치기 | API·MCP가 없다. **크롬에서 교사 편집기를 직접 조작**한다(Claude in Chrome). |
 | 배정 | 스노클 MCP(`assign_activity`) 또는 교사 화면 |
 | 응답·점수·AI 코멘트 읽기 | 스노클 MCP |
+| 친구 댓글(공동 작업) 읽기 | MCP에 없다. 교사 화면에서 스크립트로 뽑는다(6-4). MCP와 겹치는 것은 6-3. |
 | 폴더 정리·동료와 함께 쓰기 | 교사 화면(3-1). MCP는 자료실 검색만 한다. |
 
 **공식 기능이 아닌 부분:** 편집기 조작은 화면을 직접 다루는 방식이라 스노클이 화면을 바꾸면 깨질 수 있다. 스노클 이용약관 안에서 사용자 자기 계정·자기 자료에만 쓴다.
@@ -374,6 +375,48 @@ description: "스노클(Snorkl, teacher.snorkl.app)을 쓰는 교사를 돕는 �
 5. 이름은 학생 계정(구글 등)의 성·이름으로 뜬다. 명단과 안 맞는 이름(오타·시험 계정·교사 응답)은 **비슷한 후보를 보여 주고 사용자에게 물어서** 별칭 표에 적는다. 짐작으로 잇지 않는다.
 6. 학생 × 문항 표, 영역별 묶기, 눈에 띄는 오답, 손글씨 몇 장을 정리한다. 학생 이름이 들어가니 공유 범위는 사용자가 정한다.
 
+### 6-3. MCP와 스크립트 중 무엇으로 받을까
+
+| 데이터 | 스노클 MCP | 스크립트(교사 화면 질의, 6-4) |
+|---|---|---|
+| 학생 이름, 정답/오답, 점수(0~4) | ○ | ○ |
+| AI 코멘트 3개 | ○ | ○ (`aiComments`. 필드 꼴은 확인 안 함) |
+| 첫 시도 / 최고 점수 시도 / 마지막 시도 고르기 | ○ | 최고 점수 시도(`BEST`)만 확인 |
+| 손글씨 화이트보드 이미지 | ○ (`includeWhiteboardImage`) | 확인 안 함 |
+| 친구 댓글(글·이미지·영상) | ✕ | ○ |
+| 글쓰기(DOCUMENT) 응답 본문 | ✕ | ○ (`ActivityPromptResponse`의 `document.url`) |
+
+- **점수·정답·AI 코멘트는 MCP를 먼저 쓴다.** 공식 통로라 잘 안 바뀌고, 브라우저 없이 활동마다 병렬로 부를 수 있다.
+- 스크립트는 비공개 질의라 스노클이 화면을 바꾸면 깨질 수 있다. 교사 화면을 열고 응답 하나를 클릭해 열어야 시작된다.
+- **스크립트를 쓰는 경우:** MCP에 없는 것(친구 댓글, 글쓰기 본문)이 필요할 때. 이때는 한 번에 점수·정답·AI 코멘트도 함께 받는다. 스노클 MCP 커넥터가 없는 사용자도 이 길로 받는다.
+
+### 6-4. 친구 댓글 뽑기 (`scripts/comments-extract.js`)
+
+- **친구 댓글은 MCP에 없다.** MCP의 comments는 AI 코멘트뿐이다. 교사 화면이 쓰는 GraphQL(`api.snorkl.app/graphql`)에서만 나온다.
+  - 교사 화면이 댓글을 보여 줄 때 보내는 요청(질의 본문과 헤더)을 같은 탭에서 지켜보고 기억했다가, 같은 질의를 다시 보낸다(페이지가 Apollo 클라이언트를 노출하지 않아서).
+  - **지킬 것:** 헤더에 든 로그인 정보는 그 탭 메모리에만 두고 같은 스노클 서버로만 보낸다. 출력하거나 파일·대화에 옮기거나 다른 곳으로 보내지 않는다. 사용자 자기 계정·자기 학급에만 쓴다.
+  - `AssignedPromptActivityStudentPromptResponses`: 응답 목록. `items[].fullName`, `response.hasComments`.
+  - `ActivityPromptResponseFeedback`: AI 평가와 `PromptResponseComment`가 섞인 목록. 댓글에는 content, createdAt, isPrivate, user.fullName, attachments(image.url, video.url·duration·subtitlesUrl)가 있다.
+  - 글·이미지·영상 댓글 모두 뽑히는 것을 확인했다.
+- **쓰는 순서** (Claude in Chrome, 교사 계정 탭)
+  1. teacher.snorkl.app의 학급 화면을 열고, 스크립트 전체를 javascript 도구로 실행한다(`__snkHook()`이 함께 실행된다).
+  2. **화면에서 클릭으로** 활동 → 학생 응답 하나를 연다. `navigate`로 주소를 바꾸면 지켜보기가 사라진다. 이때 두 질의가 잡힌다.
+  3. `__snkOps()`로 두 질의가 잡혔는지 확인한다. 긴 이름이 출력 필터에 막히면 `k.split('').join(' ')`로 본다.
+  4. `await __snkComments()`(잡힌 활동) 또는 `await __snkComments(activityId)`(다른 활동)를 부른다. 시도 묶음은 기본 `BEST`이고, `__snkComments(id, {stack: '…'})`로 바꿀 수 있다.
+     → `[{student, responseId, correct, score, aiComments, comments:[{by, kind, content, createdAt, isPrivate, url, durationMs, subtitlesUrl}]}]`
+  5. 끝나면 새로고침해서 넣은 코드를 지운다.
+- **지난 기록도 된다.** 실시간 수신이 아니라 서버에 저장된 댓글을 다시 묻는 방식이다. 수업이 끝난 뒤에도, 다른 활동도 활동 id만 있으면 받는다.
+- **한계**
+  - 기본(`stack:'BEST'`)은 학생마다 **최고 점수 시도 하나**만 받는다. 다른 시도에 달린 댓글은 빠질 수 있다. 시도별 댓글이 필요하면 교사 화면의 보기 필터를 바꿔 잡힌 값(`__snkCaught…variables`)을 보고 `stack`에 넣는다(확인한 값은 BEST뿐).
+  - 지운 댓글(`deletedAt`)은 건너뛴다.
+  - 목록은 100명, 응답당 댓글은 50개까지 받는다. 넘으면 `page.take`를 늘린다.
+  - 비공개 API라 스노클이 바꾸면 깨질 수 있다. 잡힌 variables를 보고 맞춘다.
+- **받자마자 로컬에 저장한다.** 요금제가 끝나거나 학급을 보관한 뒤에 지난 댓글이 보일지는 확인하지 못했다. 이미지·영상 주소도 나중에 막힐 수 있으니 파일까지 내려받아 둔다.
+- 학생이 친구 응답에 댓글을 달려면 공동 작업이 켜져 있어야 한다. 댓글을 받을 활동은 배정 때 켠다. 켰다가 끈 활동에 이미 달린 댓글이 남는지는 확인하지 못했다.
+- **글쓰기(DOCUMENT) 응답 유형**
+  - 학생 편집기에 수식 도구가 없다. 클립보드 이미지 붙여넣기는 되고, AI도 그 그림을 본다.
+  - 본문은 MCP에 없다. 교사 GraphQL `ActivityPromptResponse`의 `document.url`(ProseMirror JSON)을 fetch하면 글이 나온다.
+  - 같은 글을 다시 내도 점수가 흔들린 적이 있다(바로 앞 피드백을 안 고쳤다고 3 → 1).
 
 ## 7. 그 밖에 알아 둘 것 (도움말 센터 요약)
 
