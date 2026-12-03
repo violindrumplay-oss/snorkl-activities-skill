@@ -360,11 +360,12 @@ description: "스노클(Snorkl, teacher.snorkl.app)을 쓰는 교사를 돕는 �
 
 - `get_my_context`로 학급 id를 얻는다. `get_class_assignments(classId)`로 세트의 **멤버 활동 id**를 얻는다. 응답은 세트가 아니라 멤버 활동에 있다.
 - `get_activity_responses(activityId, responseVersion: FIRST|BEST|LATEST)` → 학생별 correct, score(0~4), AI comments 3개(학생에게 숨긴 것도). FIRST와 BEST를 비교하면 다시 풀기 효과가 보인다.
-- 손글씨는 `includeWhiteboardImage: true`로 받는다. 비싸니 오답·부분 점수 학생만 `studentIds`로 좁힌다.
+- 손글씨는 `includeWhiteboardImage: true`로 받는다. 비싸니 오답·부분 점수 학생만 `studentIds`로 좁힌다. 이 값을 주지 않은 응답의 `hasWhiteboardImage: false`는 '그림을 싣지 않았다'는 뜻일 뿐, 그림이 없다는 뜻이 아니다.
 - `get_class_progress`로 학급 전체 진행을 본다.
 - `list_library_activities`로 Snorkl 라이브러리, 학교 라이브러리, 내 자료실을 과목·학년으로 검색한다.
 - **MCP로 할 수 없는 것:** 활동 만들기·고치기·삭제, 점수 수정, 학급·명단 변경. 배정만 쓰기가 되고, 교사 확인을 거친다.
 - 도움말에는 "최근에 수정된" 학급·과제를 돌려준다고만 되어 있다. 실측으로는 `get_class_assignments`는 최근 50개, `get_class_progress`는 오래된 50개를 돌려줬다. 그 사이 과제는 교사 화면 CSV로 받는다.
+- **응답은 목록 50개 밖 활동도 받는다.** `get_activity_responses`는 활동 id만 알면 배정 목록 50개 밖 활동의 응답도 돌려줬다(배정 225개인 학급에서 확인). 그래서 '활동 목록은 교사 화면(CSV나 6-3의 스크립트), 응답은 MCP'로 나누면 50개 한계를 넘는다.
 - `get_class_assignments`는 세트마다 멤버 활동을 다 실어서 결과가 커진다. 도구 출력 한도를 넘으면 파일로 저장되니, node 등으로 필요한 칸(id, title, startDate)만 뽑아 본다.
 
 ### 6-2. 수업 중 짧은 쉬는 시간에 분석하기
@@ -382,14 +383,20 @@ description: "스노클(Snorkl, teacher.snorkl.app)을 쓰는 교사를 돕는 �
 |---|---|---|
 | 학생 이름, 정답/오답, 점수(0~4) | ○ | ○ |
 | AI 코멘트 3개 | ○ | ○ (`aiComments`. 필드 꼴은 확인 안 함) |
-| 첫 시도 / 최고 점수 시도 / 마지막 시도 고르기 | ○ | 최고 점수 시도(`BEST`)만 확인 |
-| 손글씨 화이트보드 이미지 | ○ (`includeWhiteboardImage`) | 확인 안 함 |
+| 첫 시도 / 최고 점수 시도 / 마지막 시도 고르기 | ○ | ○ (모든 시도를 받아 고른다) |
+| 모든 시도(첫·최고·마지막 밖의 시도까지, 시도마다 제출 시각) | ✕ | ○ (`MyStudentsActivityPromptResponses`, 학급·활동으로 거름) |
+| 배정 목록 전체(50개 넘게) | ✕ (최근 50개) | ○ (`ClassAssignedActivities`, `take`를 늘림) |
+| 손글씨 화이트보드 이미지 | ○ (`includeWhiteboardImage`) | ○ (시도마다 그림 주소. 만료가 있다) |
 | 친구 댓글(글·이미지·영상) | ✕ | ○ |
 | 글쓰기(DOCUMENT) 응답 본문 | ✕ | ○ (`ActivityPromptResponse`의 `document.url`) |
 
 - **점수·정답·AI 코멘트는 MCP를 먼저 쓴다.** 공식 통로라 잘 안 바뀌고, 브라우저 없이 활동마다 병렬로 부를 수 있다.
 - 스크립트는 비공개 질의라 스노클이 화면을 바꾸면 깨질 수 있다. 교사 화면을 열고 응답 하나를 클릭해 열어야 시작된다.
-- **스크립트를 쓰는 경우:** MCP에 없는 것(친구 댓글, 글쓰기 본문)이 필요할 때. 이때는 한 번에 점수·정답·AI 코멘트도 함께 받는다. 스노클 MCP 커넥터가 없는 사용자도 이 길로 받는다.
+- **모든 시도 기록을 받을 때 알아 둘 것**(한 학급 225개 활동·시도 약 1만 회에서 관찰)
+  - 시도마다 그림 주소(media.snorkl.app, 주소에 토큰)가 있고 로그인 없이 내려받힌다. 주소에 적힌 만료가 받은 날로부터 약 4주 뒤였다. 오래 둘 그림은 그 전에 내려받는다. 학생 그림이니 받은 파일은 교사 PC에만 둔다.
+  - 점수 없는 시도(빈 답안·채점 대기)와 제출 시각 없는 기록(진행 중인 시도로 보임)이 섞여 나온다. 분석에서 따로 센다.
+  - 교사·시험 계정의 응답도 학생 목록에 섞여 나온다. 명단과 맞춰 본다.
+- **스크립트를 쓰는 경우:** MCP에 없는 것(친구 댓글, 글쓰기 본문, 모든 시도, 50개 넘는 배정 목록)이 필요할 때. 이때는 한 번에 점수·정답·AI 코멘트도 함께 받는다. 스노클 MCP 커넥터가 없는 사용자도 이 길로 받는다.
 
 ### 6-4. 친구 댓글 뽑기 (`scripts/comments-extract.js`)
 
@@ -434,6 +441,7 @@ description: "스노클(Snorkl, teacher.snorkl.app)을 쓰는 교사를 돕는 �
   - 오래 열어 둘 과제는 마감 뒤 동작을 View only/Hide로 두지 않는다.
 - **학급 보관(Archive)은 되돌릴 수 있다**(Archived 탭 → Unarchive). 데이터는 남지만, 학생은 들어올 수 없고 새로 배정할 수도 없다. 보관과 삭제는 Lead Teacher만 한다.
 - **공동 교사:** 학급 ⋯ → Manage Co-teachers. 공동 교사는 학급의 모든 활동과 응답을 볼 수 있다.
+  - 권한이 주 교사와 거의 같다. 배정 줄 메뉴에 설정 수정·점수 CSV·답변 PDF·미디어 ZIP과 **배정 취소**까지 열린다(한 학급에서 확인). 응답을 함께 보려고 동료를 공동 교사로 초대할 때는 메뉴를 누르지 말고 읽기만 하도록 미리 알린다. 배정 취소는 응답까지 지우고 되돌릴 수 없다.
 - **Progress**
   - First/Latest/Best 보기, CSV·PDF 내보내기가 있다. PDF는 Best/First/Latest 중 하나를 학생당 하나씩 담는다.
   - Insights 탭은 최고 점수 응답을 기준으로 오개념별로 묶어 준다. Custom Insights(Premium)는 학급 데이터에 채팅으로 묻는다.
